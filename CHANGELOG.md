@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/tkhwang/bezelet/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Features
+
+* add app icon ([25703b5](https://github.com/tkhwang/bezelet/commit/25703b5006b1e7c7918ed3b2dc83b67eeec5c152))
+* add app icon ([431cf74](https://github.com/tkhwang/bezelet/commit/431cf74dc1ad8445ae91168f38c2df17cedc0fed))
+
 ## 0.1.0 (2026-12-31)
 
 
