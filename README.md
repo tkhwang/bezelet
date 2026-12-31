@@ -12,17 +12,28 @@ An index tape with the folder's name sticks to one side of the screen. Move the 
 
 Position, folders and the rest are set from the gear in the island, a right-click on the tape, or the menu bar icon.
 
-## Build
+## Build and run
 
 Needs macOS 14 or later and the Xcode Command Line Tools with Swift 6.0 or later; Xcode itself is not needed.
 
+Build the app and open it:
+
 ```sh
-swift test
 ./scripts/build-app.sh
 open dist/Bezelet.app
 ```
 
+After a rebuild, quit the running Bezelet from the menu bar icon first; otherwise `open` keeps the old one.
+
 macOS asks once for access to the Downloads folder.
+
+For development:
+
+```sh
+swift build         # debug build
+swift run Bezelet   # build and run without the app bundle, Ctrl-C to stop
+swift test          # run the tests
+```
 
 ## Structure
 
