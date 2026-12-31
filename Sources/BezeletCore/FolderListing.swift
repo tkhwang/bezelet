@@ -1,0 +1,41 @@
+import Foundation
+
+public struct FolderItem: Equatable, Sendable {
+    public let url: URL
+    public let name: String
+    public let isDirectory: Bool
+    public let size: Int64?
+    public let date: Date
+}
+
+public enum FolderListing {
+    /// Visible items of a folder, most recently added first.
+    public static func load(_ folder: URL) throws -> [FolderItem] {
+        let keys: Set<URLResourceKey> = [
+            .localizedNameKey, .isDirectoryKey, .isPackageKey, .fileSizeKey,
+            .addedToDirectoryDateKey, .contentModificationDateKey,
+        ]
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+        )
+        return urls.map { url in
+            // A file can vanish between listing and reading; show what is known.
+            let values = try? url.resourceValues(forKeys: keys)
+            let isDirectory = values?.isDirectory == true && values?.isPackage != true
+            return FolderItem(
+                url: url,
+                name: values?.localizedName ?? url.lastPathComponent,
+                isDirectory: isDirectory,
+                size: values?.fileSize.map(Int64.init),
+                date: values?.addedToDirectoryDate ?? values?.contentModificationDate ?? .distantPast
+            )
+        }
+        .sorted { ($0.date, $1.name) > ($1.date, $0.name) }
+    }
+
+    public static func filter(_ items: [FolderItem], query: String) -> [FolderItem] {
+        // macOS file names may hold decomposed Hangul; the standard compare handles both forms.
+        let words = query.split(whereSeparator: \.isWhitespace)
+        return items.filter { item in words.allSatisfy { item.name.localizedStandardContains($0) } }
+    }
+}

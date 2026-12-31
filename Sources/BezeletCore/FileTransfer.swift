@@ -1,0 +1,36 @@
+import Foundation
+
+public enum FileTransfer {
+    /// A path in `folder` that nothing occupies: "a.txt", then "a 2.txt", "a 3.txt"...
+    public static func freeDestination(for source: URL, in folder: URL) -> URL {
+        let ext = source.pathExtension
+        let base = source.deletingPathExtension().lastPathComponent
+        var candidate = folder.appendingPathComponent(source.lastPathComponent)
+        var number = 2
+        while (try? candidate.checkResourceIsReachable()) == true {
+            candidate = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)")
+            number += 1
+        }
+        return candidate
+    }
+
+    /// Whether dropping `source` on `folder` would change anything and is possible.
+    public static func canTransfer(_ source: URL, to folder: URL) -> Bool {
+        let from = source.resolvingSymlinksInPath().standardizedFileURL.path
+        let to = folder.resolvingSymlinksInPath().standardizedFileURL.path
+        let parent = source.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        return parent != to && from != to && !to.hasPrefix(from + "/")
+    }
+
+    /// Moves or copies without ever replacing an existing file.
+    @discardableResult
+    public static func transfer(_ source: URL, to folder: URL, copy: Bool) throws -> URL {
+        let destination = freeDestination(for: source, in: folder)
+        if copy {
+            try FileManager.default.copyItem(at: source, to: destination)
+        } else {
+            try FileManager.default.moveItem(at: source, to: destination)
+        }
+        return destination
+    }
+}
