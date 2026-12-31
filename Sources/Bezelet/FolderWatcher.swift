@@ -31,6 +31,8 @@ final class FolderWatcher {
             guard let self else { return }
             // The source stays with the folder it was opened on, not with the path.
             if !new.data.isDisjoint(with: [.delete, .rename]) { self.detach() }
+            // One refresh covers a burst. It is not put off by later events, which may go on for long.
+            guard self.pending == nil else { return }
             self.schedule(after: 0.25) { [weak self] in
                 guard let self else { return }
                 if self.source == nil { self.attach() }
@@ -57,8 +59,10 @@ final class FolderWatcher {
     }
 
     private func schedule(after delay: TimeInterval, _ action: @escaping () -> Void) {
-        pending?.cancel()
-        let work = DispatchWorkItem(block: action)
+        let work = DispatchWorkItem { [weak self] in
+            self?.pending = nil
+            action()
+        }
         pending = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }

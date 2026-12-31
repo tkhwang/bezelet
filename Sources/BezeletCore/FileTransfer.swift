@@ -19,13 +19,25 @@ public enum FileTransfer {
         let from = entry(source)
         let to = folder.resolvingSymlinksInPath().standardizedFileURL
         guard from.deletingLastPathComponent().path != to.path, !(to.path + "/").hasPrefix(from.path + "/") else { return false }
-        // Nor may the folder be reached through the source, when that is a link.
-        var step = folder.standardizedFileURL
-        while step.path != "/" {
-            if entry(step).path == from.path { return false }
-            step.deleteLastPathComponent()
+        return !isNeeded(from, toReach: folder)
+    }
+
+    /// Whether the path of `folder` goes through `item`, a link, directly or by way of other links.
+    private static func isNeeded(_ item: URL, toReach folder: URL) -> Bool {
+        var paths = [folder.standardizedFileURL]
+        var followed: Set<String> = []
+        while var step = paths.popLast() {
+            while step.path != "/" {
+                let current = entry(step)
+                if current.path == item.path { return true }
+                if let target = try? FileManager.default.destinationOfSymbolicLink(atPath: current.path),
+                   followed.insert(current.path).inserted {
+                    paths.append(URL(fileURLWithPath: target, relativeTo: current.deletingLastPathComponent()).standardizedFileURL)
+                }
+                step.deleteLastPathComponent()
+            }
         }
-        return true
+        return false
     }
 
     /// The item itself: a link stays a link, only the folders above it are resolved.

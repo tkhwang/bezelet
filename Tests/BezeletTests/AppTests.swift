@@ -59,6 +59,29 @@ private final class Loads: @unchecked Sendable {
         controller.deactivate()
     }
 
+    @Test func folderThatKeepsChangingIsShown() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bezelet-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Slower to read than the watcher reports changes.
+        let controller = FolderViewController(folder: folder) {
+            let items = try FolderListing.load($0)
+            Thread.sleep(forTimeInterval: 0.4)
+            return items
+        }
+        let table = try #require(descendants(NSTableView.self, of: controller.view).first)
+        controller.activate(focus: false)
+        var written = 0
+        for _ in 0..<40 {
+            try Data().write(to: folder.appendingPathComponent("\(written).txt"))
+            written += 1
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(table.numberOfRows > 1) // more than the first listing, while still being written
+        #expect(try await wait { table.numberOfRows == written }) // and the last change is not missed
+        controller.deactivate()
+    }
+
     @Test func searchKeepsTheFolderError() async throws {
         struct Failure: LocalizedError { var errorDescription: String? { "No access" } }
         let controller = FolderViewController(folder: folder) { _ in throw Failure() }
@@ -100,6 +123,22 @@ private final class Loads: @unchecked Sendable {
         #expect(try await wait { changes == 2 }) // a new one is there
         try Data().write(to: folder.appendingPathComponent("a.txt"))
         #expect(try await wait { changes == 3 }) // and is watched
+        withExtendedLifetime(watcher) {}
+    }
+}
+
+@MainActor @Suite struct BusyFolderTests {
+    @Test func reportsWhileChangesGoOn() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bezelet-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var changes = 0
+        let watcher = FolderWatcher(folder) { changes += 1 }
+        for index in 0..<30 {
+            try Data().write(to: folder.appendingPathComponent("\(index).txt"))
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect((2...10).contains(changes)) // several times, but not for every file
         withExtendedLifetime(watcher) {}
     }
 }

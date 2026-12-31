@@ -13,8 +13,11 @@ final class FolderViewController: NSViewController {
     private var allItems: [FolderItem] = []
     private var items: [FolderItem] = []
     private var loadError: Error?
-    /// Counts reloads and closings, so that a slow, outdated listing is not shown.
+    /// Counts closings, so that a listing requested before the last one is not shown.
     private var generation = 0
+    private var isLoading = false
+    /// The folder changed while it was being read.
+    private var needsReload = false
 
     init(folder: URL, load: @escaping (URL) throws -> [FolderItem] = FolderListing.load) {
         self.folder = folder
@@ -101,6 +104,8 @@ final class FolderViewController: NSViewController {
 
     func deactivate() {
         generation += 1
+        isLoading = false
+        needsReload = false
         watcher = nil
         search.stringValue = ""
         table.deselectAll(nil)
@@ -108,8 +113,11 @@ final class FolderViewController: NSViewController {
         if !items.isEmpty { table.scrollRowToVisible(0) }
     }
 
+    /// Reads the folder once at a time: listings arrive in order, and a folder that keeps
+    /// changing faster than it can be read is still shown.
     private func reload() {
-        generation += 1
+        guard !isLoading else { needsReload = true; return }
+        isLoading = true
         let (folder, load, current) = (folder, load, generation)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result { try load(folder) }
@@ -120,6 +128,11 @@ final class FolderViewController: NSViewController {
                 case .failure(let error): self.allItems = []; self.loadError = error
                 }
                 self.showItems()
+                self.isLoading = false
+                if self.needsReload {
+                    self.needsReload = false
+                    self.reload()
+                }
             }
         }
     }

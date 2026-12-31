@@ -171,6 +171,39 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
     }
 }
 
+@Suite struct LinkChainTests {
+    @Test(arguments: [true, false]) func linkNeededByAnotherLinkStays(isRelative: Bool) throws {
+        let files = FileManager.default
+        let root = try temporaryFolder()
+        defer { try? files.removeItem(at: root) }
+        let data = root.appendingPathComponent("data"), work = root.appendingPathComponent("work")
+        try files.createDirectory(at: data.appendingPathComponent("inner"), withIntermediateDirectories: true)
+        try files.createDirectory(at: work, withIntermediateDirectories: true)
+        func link(_ name: String, to target: String) throws -> URL {
+            let url = work.appendingPathComponent(name)
+            try files.createSymbolicLink(atPath: url.path, withDestinationPath: isRelative ? target : work.path + "/" + target)
+            return url
+        }
+        let first = try link("A", to: "../data")
+        let second = try link("B", to: "A/inner")
+        let unrelated = try link("C", to: "../data")
+        #expect(!FileTransfer.canTransfer(first, to: second))
+        #expect(FileTransfer.canTransfer(unrelated, to: second))
+        #expect(FileTransfer.canTransfer(first, to: data.appendingPathComponent("inner")))
+    }
+
+    @Test func linksInACircleEnd() throws {
+        let files = FileManager.default
+        let root = try temporaryFolder()
+        defer { try? files.removeItem(at: root) }
+        let one = root.appendingPathComponent("one"), two = root.appendingPathComponent("two")
+        try files.createSymbolicLink(at: one, withDestinationURL: two)
+        try files.createSymbolicLink(at: two, withDestinationURL: one)
+        #expect(!FileTransfer.canTransfer(one, to: two))
+        #expect(FileTransfer.canTransfer(URL(fileURLWithPath: "/a/b"), to: two))
+    }
+}
+
 @Suite struct SettingsTests {
     @Test func defaultsAndRoundTrip() throws {
         let name = "bezelet-test-\(UUID().uuidString)"
