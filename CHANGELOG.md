@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/tkhwang/bezelet/compare/v0.2.0...v0.3.0) (2026-12-31)
+
+
+### Features
+
+* add view modes and sorting ([906c7cf](https://github.com/tkhwang/bezelet/commit/906c7cf5d03a23e13cb17f06228a6fedf15552d4))
+* add view modes and sorting ([c19b0eb](https://github.com/tkhwang/bezelet/commit/c19b0eb61eaa1dd2864f538fb632416393b59466))
+
+
+### Bug Fixes
+
+* keep the Quick Look preview when the view changes ([96af8d0](https://github.com/tkhwang/bezelet/commit/96af8d00c81e4e1470793ec0d87a672a18f27b27))
+
 ## [0.2.0](https://github.com/tkhwang/bezelet/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 
