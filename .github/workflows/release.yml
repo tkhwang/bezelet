@@ -128,11 +128,20 @@ jobs:
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # Building an older tag again must not take the cask back to that version.
+          cask=homebrew-tap/Casks/bezelet.rb
+          if [ -f "$cask" ]; then
+            current=$(sed -nE 's/^  version "(.*)"$/\1/p' "$cask")
+            if [ "$(printf '%s\n' "$VERSION" "$current" | sort -V | tail -n 1)" != "$VERSION" ]; then
+              echo "the cask already has $current, which is newer than $VERSION"
+              exit 0
+            fi
+          fi
           sha=$(shasum -a 256 "$ZIP" | awk '{print $1}')
           mkdir -p homebrew-tap/Casks
           sed -E -e "s/^  version \".*\"$/  version \"$VERSION\"/" \
             -e "s/^  sha256 \".*\"$/  sha256 \"$sha\"/" \
-            packaging/homebrew/bezelet.rb > homebrew-tap/Casks/bezelet.rb
+            packaging/homebrew/bezelet.rb > "$cask"
           cd homebrew-tap
           git add Casks/bezelet.rb
           if git diff --cached --quiet; then
