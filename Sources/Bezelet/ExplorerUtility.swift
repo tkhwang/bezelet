@@ -15,7 +15,7 @@ final class ExplorerUtility: NSViewController, Utility {
 
     init(settings: Settings) {
         self.settings = settings
-        current = FolderViewController(folder: settings.selectedFolder)
+        current = Self.controller(settings)
         super.init(nibName: nil, bundle: nil)
         tabs.spacing = 14
         tabs.setClippingResistancePriority(.defaultLow, for: .horizontal)
@@ -38,11 +38,18 @@ final class ExplorerUtility: NSViewController, Utility {
         current.deactivate()
     }
 
+    private static func controller(_ settings: Settings) -> FolderViewController {
+        let folder = settings.selectedFolder
+        let controller = FolderViewController(folder: folder, display: settings.display(of: folder))
+        controller.onDisplayChange = { settings.setDisplay($0, of: folder) }
+        return controller
+    }
+
     /// Brings the view in line with the settings.
     private func reload() {
         if current.folder != settings.selectedFolder {
             if isActive { current.deactivate() }
-            current = FolderViewController(folder: settings.selectedFolder)
+            current = Self.controller(settings)
         }
         showCurrent()
         onTapeLabelChange()

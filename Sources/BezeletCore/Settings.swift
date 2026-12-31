@@ -50,5 +50,21 @@ public final class Settings {
 
     public func remove(_ folder: URL) {
         folders = folders.filter { $0.path != folder.path }
+        displays[folder.path] = nil
+    }
+
+    /// By folder path.
+    private var displays: [String: [String: String]] {
+        get { defaults.dictionary(forKey: "displays") as? [String: [String: String]] ?? [:] }
+        set { defaults.set(newValue, forKey: "displays") }
+    }
+
+    /// Each folder keeps its own: photos may be icons while downloads are a list.
+    public func display(of folder: URL) -> FolderDisplay {
+        FolderDisplay(stored: displays[folder.path] ?? [:])
+    }
+
+    public func setDisplay(_ display: FolderDisplay, of folder: URL) {
+        displays[folder.path] = display.stored
     }
 }

@@ -9,13 +9,15 @@ public struct FolderItem: Equatable, Sendable {
     public let date: Date
     /// When its contents last changed.
     public let modified: Date?
+    /// What the system calls this type of file, such as "PDF document".
+    public let kind: String?
 }
 
 public enum FolderListing {
-    /// Visible items of a folder, most recently added first.
+    /// Visible items of a folder, in no particular order.
     public static func load(_ folder: URL) throws -> [FolderItem] {
         let keys: Set<URLResourceKey> = [
-            .localizedNameKey, .isDirectoryKey, .isPackageKey, .fileSizeKey,
+            .localizedNameKey, .localizedTypeDescriptionKey, .isDirectoryKey, .isPackageKey, .fileSizeKey,
             .addedToDirectoryDateKey, .contentModificationDateKey,
         ]
         let urls = try FileManager.default.contentsOfDirectory(
@@ -31,10 +33,10 @@ public enum FolderListing {
                 isDirectory: isDirectory,
                 size: values?.fileSize.map(Int64.init),
                 date: values?.addedToDirectoryDate ?? values?.contentModificationDate ?? .distantPast,
-                modified: values?.contentModificationDate
+                modified: values?.contentModificationDate,
+                kind: values?.localizedTypeDescription
             )
         }
-        .sorted { ($0.date, $1.name) > ($1.date, $0.name) }
     }
 
     public static func filter(_ items: [FolderItem], query: String) -> [FolderItem] {

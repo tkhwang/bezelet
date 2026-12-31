@@ -97,7 +97,7 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
         Thread.sleep(forTimeInterval: 1.1) // the added date may have one-second resolution
         _ = try write("new.txt", in: folder, "12345")
         _ = try write(".hidden", in: folder)
-        let items = try FolderListing.load(folder)
+        let items = FolderDisplay().sorted(try FolderListing.load(folder))
         #expect(items.map(\.url.lastPathComponent) == ["new.txt", "old.txt"])
         #expect(items.first?.size == 5)
     }
@@ -119,12 +119,49 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
 
     @Test func filterMatchesEveryWordAndDecomposedHangul() {
         func item(_ name: String) -> FolderItem {
-            FolderItem(url: URL(fileURLWithPath: "/x"), name: name, isDirectory: false, size: nil, date: .now, modified: nil)
+            FolderItem(url: URL(fileURLWithPath: "/x"), name: name, isDirectory: false, size: nil, date: .now, modified: nil, kind: nil)
         }
         let items = [item("보고서 Final.pdf".decomposedStringWithCanonicalMapping), item("photo.png")]
         #expect(FolderListing.filter(items, query: "final 보고서").count == 1)
         #expect(FolderListing.filter(items, query: " ").count == 2)
         #expect(FolderListing.filter(items, query: "zip").isEmpty)
+    }
+}
+
+@Suite struct DisplayTests {
+    private static func item(_ name: String, size: Int64?, added: Double, modified: Double, kind: String) -> FolderItem {
+        FolderItem(
+            url: URL(fileURLWithPath: "/x/\(name)"), name: name, isDirectory: size == nil, size: size,
+            date: Date(timeIntervalSince1970: added), modified: Date(timeIntervalSince1970: modified), kind: kind
+        )
+    }
+    private static let items = [
+        item("file 10", size: 5, added: 3, modified: 1, kind: "PDF"),
+        item("file 2", size: 90, added: 1, modified: 2, kind: "Text"),
+        item("folder", size: nil, added: 2, modified: 3, kind: "Folder"),
+    ]
+
+    @Test(arguments: [
+        (FolderDisplay.Order.name, ["file 2", "file 10", "folder"]),
+        (.kind, ["folder", "file 10", "file 2"]),
+        (.dateAdded, ["file 10", "folder", "file 2"]),
+        (.dateModified, ["folder", "file 2", "file 10"]),
+        (.size, ["file 2", "file 10", "folder"]),
+    ]) func sortsInTheUsualDirectionFirst(order: FolderDisplay.Order, expected: [String]) {
+        var display = FolderDisplay()
+        display.sort(by: order)
+        #expect(display.sorted(Self.items).map(\.name) == expected)
+        display.isAscending.toggle()
+        #expect(display.sorted(Self.items).map(\.name) == expected.reversed())
+        display.sort(by: order) // again: keeps the direction
+        #expect(display.isAscending != order.isUsuallyAscending)
+    }
+
+    @Test(arguments: [true, false]) func equalItemsGoByName(isAscending: Bool) {
+        var display = FolderDisplay()
+        display.isAscending = isAscending
+        let items = ["b", "a", "c"].map { Self.item($0, size: 1, added: 0, modified: 0, kind: "") }
+        #expect(display.sorted(items).map(\.name) == ["a", "b", "c"])
     }
 }
 
@@ -224,7 +261,16 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
         #expect(settings.selectedFolder.lastPathComponent == "Downloads")
         settings.selectedFolder = extra
         #expect(Settings(defaults: defaults).selectedFolder.path == extra.path)
+        var display = FolderDisplay()
+        #expect(settings.display(of: extra) == display)
+        display.view = .icons
+        display.sort(by: .size)
+        display.isAscending = true
+        settings.setDisplay(display, of: extra)
+        #expect(Settings(defaults: defaults).display(of: extra) == display)
+        #expect(settings.display(of: settings.folders[0]) == FolderDisplay()) // the others keep theirs
         settings.remove(extra)
+        #expect(settings.display(of: extra) == FolderDisplay())
         #expect(settings.selectedFolder.lastPathComponent == "Downloads")
         settings.folders.forEach(settings.remove)
         #expect(settings.folders.map(\.lastPathComponent) == ["Downloads"])

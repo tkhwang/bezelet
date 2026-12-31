@@ -4,7 +4,7 @@ import Testing
 @testable import BezeletCore
 
 private func item(_ name: String) -> FolderItem {
-    FolderItem(url: URL(fileURLWithPath: "/x/\(name)"), name: name, isDirectory: false, size: 1, date: .now, modified: nil)
+    FolderItem(url: URL(fileURLWithPath: "/x/\(name)"), name: name, isDirectory: false, size: 1, date: .now, modified: nil, kind: nil)
 }
 
 @MainActor private func wait(_ condition: () -> Bool) async throws -> Bool {
@@ -92,6 +92,96 @@ private final class Loads: @unchecked Sendable {
         controller.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
         #expect(message() != nil)
         controller.deactivate()
+    }
+
+    @Test func viewAndOrderCanBeChanged() async throws {
+        let names = ["b", "c", "a"]
+        let controller = FolderViewController(folder: folder) { _ in names.map(item) }
+        var saved: FolderDisplay?
+        controller.onDisplayChange = { saved = $0 }
+        controller.view.frame = NSRect(x: 0, y: 0, width: 300, height: 400)
+        let table = try #require(descendants(NSTableView.self, of: controller.view).first)
+        controller.activate(focus: false)
+        #expect(try await wait { table.numberOfRows == 3 })
+        table.selectRowIndexes([1], byExtendingSelection: false)
+        let selected = (controller.tableView(table, pasteboardWriterForRow: 1) as? NSURL)?.lastPathComponent
+
+        _ = NSApplication.shared // sends the actions
+        func choose(_ menuItem: NSMenuItem?) throws {
+            let menuItem = try #require(menuItem)
+            #expect(NSApp.sendAction(try #require(menuItem.action), to: menuItem.target, from: menuItem))
+        }
+        try choose(controller.sortItems().first { $0.representedObject as? FolderDisplay.Order == .name })
+        try choose(controller.sortItems().first { $0.representedObject as? Bool == false })
+        try choose(controller.viewItems().first { $0.representedObject as? FolderDisplay.View == .icons })
+        let grid = try #require(descendants(NSCollectionView.self, of: controller.view).first)
+        #expect(descendants(NSTableView.self, of: controller.view).isEmpty)
+        func name(_ index: Int) -> String? {
+            (controller.collectionView(grid, pasteboardWriterForItemAt: [0, index]) as? NSURL)?.lastPathComponent
+        }
+        #expect(grid.numberOfItems(inSection: 0) == 3)
+        #expect((0..<3).map(name) == ["c", "b", "a"])
+        #expect(grid.selectionIndexPaths.map { name($0.item) } == [selected]) // the same file, in its new place
+        #expect(saved?.view == .icons && saved?.order == .name && saved?.isAscending == false)
+        controller.deactivate()
+        #expect(grid.selectionIndexPaths.isEmpty)
+    }
+
+    @Test func iconsAnswerToKeysAndClicks() async throws {
+        let names = (0..<7).map { $0 == 1 ? "a very long name of a file that needs more than two lines to show.txt" : "\($0)" }
+        var display = FolderDisplay()
+        display.sort(by: .name)
+        display.isAscending = false
+        let controller = FolderViewController(folder: folder, display: display) { _ in names.map(item) }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = controller.view
+        let table = try #require(descendants(NSTableView.self, of: controller.view).first)
+        controller.activate(focus: false)
+        #expect(try await wait { table.numberOfRows == 7 })
+        window.makeFirstResponder(table)
+
+        _ = NSApplication.shared // sends the action
+        let icons = try #require(controller.viewItems().first { $0.representedObject as? FolderDisplay.View == .icons })
+        NSApp.sendAction(try #require(icons.action), to: icons.target, from: icons)
+        let grid = try #require(descendants(FileGridView.self, of: controller.view).first)
+        #expect(window.firstResponder === grid) // the keyboard stays with the files
+        window.layoutIfNeeded()
+        #expect(grid.visibleItems().count == 7)
+        grid.selectionIndexPaths = [[0, 0]]
+
+        func press(_ keyCode: UInt16, _ character: Int) throws {
+            grid.keyDown(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: String(UnicodeScalar(character)!), charactersIgnoringModifiers: String(UnicodeScalar(character)!),
+                isARepeat: false, keyCode: keyCode
+            )))
+        }
+        try press(124, NSRightArrowFunctionKey)
+        #expect(grid.selectionIndexPaths == [[0, 1]])
+        try press(125, NSDownArrowFunctionKey)
+        #expect(grid.selectionIndexPaths == [[0, 4]]) // three in a row
+
+        var opened = 0
+        grid.onOpen = { opened += 1 }
+        try press(36, 13)
+        #expect(opened == 1)
+
+        func click(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(
+                with: type, location: grid.convert(point, to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+        }
+        let third = try #require(grid.item(at: 2)).view.frame
+        #expect(grid.menu(for: try click(.rightMouseDown, at: NSPoint(x: third.midX, y: third.midY))) != nil)
+        #expect(grid.clickedItem == 2)
+        #expect(grid.menu(for: try click(.rightMouseDown, at: NSPoint(x: 1, y: 1))) == nil)
+
+        // Files can be dropped anywhere, also when there are none yet.
+        #expect(grid.frame.height >= (grid.enclosingScrollView?.contentView.bounds.height ?? .infinity))
+        controller.deactivate()
+        window.close()
     }
 
     @Test func menuItemsKeepTheFilesTheyWereOpenedFor() {

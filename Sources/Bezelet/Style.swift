@@ -6,11 +6,14 @@ enum Style {
         .systemFont(ofSize: size, weight: weight)
     }
 
+    static func icon(_ symbolName: String, _ label: String) -> NSImage {
+        NSImage(systemSymbolName: symbolName, accessibilityDescription: label)!
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))!
+    }
+
     /// An icon without a frame around it.
     static func iconButton(_ symbolName: String, _ label: String, target: AnyObject, action: Selector) -> NSButton {
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: label)!
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))!
-        let button = NSButton(image: image, target: target, action: action)
+        let button = NSButton(image: icon(symbolName, label), target: target, action: action)
         button.isBordered = false
         button.contentTintColor = .secondaryLabelColor
         button.toolTip = label
