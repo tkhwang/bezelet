@@ -164,8 +164,9 @@ final class FolderViewController: NSViewController {
         }
     }
 
-    private func showItems() {
-        let selected = Set(selectedURLs)
+    private func showItems() { showItems(selecting: Set(selectedURLs)) }
+
+    private func showItems(selecting selected: Set<URL>) {
         items = FolderListing.filter(allItems, query: search.stringValue)
         if showsIcons { grid.reloadData() } else { table.reloadData() }
         selection = IndexSet(items.indices.filter { selected.contains(items[$0].url) })
@@ -175,7 +176,8 @@ final class FolderViewController: NSViewController {
         reloadPreview()
     }
 
-    private func reloadPreview() {
+    /// Shows the selected files in Quick Look, if it is open. A variable for the tests.
+    var reloadPreview: () -> Void = {
         if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible { QLPreviewPanel.shared().reloadData() }
     }
 
@@ -241,14 +243,12 @@ final class FolderViewController: NSViewController {
 
     private func change(_ new: FolderDisplay) {
         guard new != display else { return }
-        let selected = Set(selectedURLs)
+        let selected = Set(selectedURLs) // read before the view changes, as each has a selection of its own
         let hadKeyboard = view.window?.firstResponder === fileView
         display = new
         allItems = new.sorted(allItems)
         applyView()
-        showItems()
-        // The view that was hidden until now has a selection of its own.
-        selection = IndexSet(items.indices.filter { selected.contains(items[$0].url) })
+        showItems(selecting: selected)
         scrollToTop()
         if hadKeyboard { view.window?.makeFirstResponder(fileView) }
         onDisplayChange(new)

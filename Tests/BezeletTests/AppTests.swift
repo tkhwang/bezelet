@@ -142,9 +142,15 @@ private final class Loads: @unchecked Sendable {
         window.makeFirstResponder(table)
 
         _ = NSApplication.shared // sends the action
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        var previewed: [Set<IndexPath>] = []
+        controller.reloadPreview = { [weak controller] in
+            previewed.append(controller.flatMap { descendants(FileGridView.self, of: $0.view).first }?.selectionIndexPaths ?? [])
+        }
         let icons = try #require(controller.viewItems().first { $0.representedObject as? FolderDisplay.View == .icons })
         NSApp.sendAction(try #require(icons.action), to: icons.target, from: icons)
         let grid = try #require(descendants(FileGridView.self, of: controller.view).first)
+        #expect(previewed.last == [[0, 2]]) // Quick Look keeps the file that was selected in the list
         #expect(window.firstResponder === grid) // the keyboard stays with the files
         window.layoutIfNeeded()
         #expect(grid.visibleItems().count == 7)
