@@ -16,10 +16,21 @@ public enum FileTransfer {
 
     /// Whether dropping `source` on `folder` would change anything and is possible.
     public static func canTransfer(_ source: URL, to folder: URL) -> Bool {
-        let from = source.resolvingSymlinksInPath().standardizedFileURL.path
-        let to = folder.resolvingSymlinksInPath().standardizedFileURL.path
-        let parent = source.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
-        return parent != to && from != to && !to.hasPrefix(from + "/")
+        let from = entry(source)
+        let to = folder.resolvingSymlinksInPath().standardizedFileURL
+        guard from.deletingLastPathComponent().path != to.path, !(to.path + "/").hasPrefix(from.path + "/") else { return false }
+        // Nor may the folder be reached through the source, when that is a link.
+        var step = folder.standardizedFileURL
+        while step.path != "/" {
+            if entry(step).path == from.path { return false }
+            step.deleteLastPathComponent()
+        }
+        return true
+    }
+
+    /// The item itself: a link stays a link, only the folders above it are resolved.
+    private static func entry(_ url: URL) -> URL {
+        url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.appendingPathComponent(url.lastPathComponent)
     }
 
     /// Moves or copies without ever replacing an existing file.

@@ -5,16 +5,20 @@ import Quartz
 /// Shows a folder, newest items first.
 final class FolderViewController: NSViewController {
     let folder: URL
+    private let load: (URL) throws -> [FolderItem]
     private let search = NSTextField()
     private let table = FileTableView()
     private let message = NSTextField(wrappingLabelWithString: "")
     private var watcher: FolderWatcher?
     private var allItems: [FolderItem] = []
     private var items: [FolderItem] = []
-    private var isActive = false
+    private var loadError: Error?
+    /// Counts reloads and closings, so that a slow, outdated listing is not shown.
+    private var generation = 0
 
-    init(folder: URL) {
+    init(folder: URL, load: @escaping (URL) throws -> [FolderItem] = FolderListing.load) {
         self.folder = folder
+        self.load = load
         super.init(nibName: nil, bundle: nil)
         title = FileManager.default.displayName(atPath: folder.path)
     }
@@ -89,7 +93,6 @@ final class FolderViewController: NSViewController {
     }
 
     func activate(focus: Bool) {
-        isActive = true
         // Watching only while visible; opening always reads the folder afresh.
         watcher = FolderWatcher(folder) { [weak self] in self?.reload() }
         reload()
@@ -97,35 +100,37 @@ final class FolderViewController: NSViewController {
     }
 
     func deactivate() {
-        isActive = false
+        generation += 1
         watcher = nil
         search.stringValue = ""
         table.deselectAll(nil)
-        show(error: nil)
+        showItems()
         if !items.isEmpty { table.scrollRowToVisible(0) }
     }
 
     private func reload() {
-        let folder = folder
+        generation += 1
+        let (folder, load, current) = (folder, load, generation)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try FolderListing.load(folder) }
+            let result = Result { try load(folder) }
             DispatchQueue.main.async {
-                guard let self, self.isActive else { return }
+                guard let self, self.generation == current else { return }
                 switch result {
-                case .success(let items): self.allItems = items; self.show(error: nil)
-                case .failure(let error): self.allItems = []; self.show(error: error)
+                case .success(let items): self.allItems = items; self.loadError = nil
+                case .failure(let error): self.allItems = []; self.loadError = error
                 }
+                self.showItems()
             }
         }
     }
 
-    private func show(error: Error?) {
+    private func showItems() {
         let selection = Set(selectedURLs)
         items = FolderListing.filter(allItems, query: search.stringValue)
         table.reloadData()
         table.selectRowIndexes(IndexSet(items.indices.filter { selection.contains(items[$0].url) }), byExtendingSelection: false)
         message.isHidden = !items.isEmpty
-        message.stringValue = error?.localizedDescription
+        message.stringValue = loadError?.localizedDescription
             ?? (allItems.isEmpty ? text("This folder is empty.", "폴더가 비어 있습니다.") : text("No matches.", "검색 결과가 없습니다."))
         if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible { QLPreviewPanel.shared().reloadData() }
     }
@@ -144,21 +149,25 @@ final class FolderViewController: NSViewController {
 
     @objc private func openFolder() { NSWorkspace.shared.open(folder) }
     @objc private func openSelected() { selectedURLs.forEach { NSWorkspace.shared.open($0) } }
-    @objc private func openFromMenu() { menuURLs.forEach { NSWorkspace.shared.open($0) } }
-    @objc private func revealFromMenu() { NSWorkspace.shared.activateFileViewerSelecting(menuURLs) }
 
-    @objc private func copyFromMenu() {
+    /// The files a menu was opened for. The rows may have moved since then.
+    private func targets(_ sender: NSMenuItem) -> [URL] { sender.representedObject as? [URL] ?? [] }
+
+    @objc private func openFromMenu(_ sender: NSMenuItem) { targets(sender).forEach { NSWorkspace.shared.open($0) } }
+    @objc private func revealFromMenu(_ sender: NSMenuItem) { NSWorkspace.shared.activateFileViewerSelecting(targets(sender)) }
+
+    @objc private func copyFromMenu(_ sender: NSMenuItem) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects(menuURLs as [NSURL])
+        NSPasteboard.general.writeObjects(targets(sender) as [NSURL])
     }
 
-    @objc private func copyPathFromMenu() {
+    @objc private func copyPathFromMenu(_ sender: NSMenuItem) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(menuURLs.map(\.path).joined(separator: "\n"), forType: .string)
+        NSPasteboard.general.setString(targets(sender).map(\.path).joined(separator: "\n"), forType: .string)
     }
 
-    @objc private func trashFromMenu() {
-        NSWorkspace.shared.recycle(menuURLs) { _, error in
+    @objc private func trashFromMenu(_ sender: NSMenuItem) {
+        NSWorkspace.shared.recycle(targets(sender)) { _, error in
             if let error { DispatchQueue.main.async { Self.present(error) } }
         }
     }
@@ -226,7 +235,7 @@ extension FolderViewController: NSTableViewDataSource, NSTableViewDelegate {
 }
 
 extension FolderViewController: NSTextFieldDelegate {
-    func controlTextDidChange(_ notification: Notification) { show(error: nil) }
+    func controlTextDidChange(_ notification: Notification) { showItems() }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
@@ -237,7 +246,7 @@ extension FolderViewController: NSTextFieldDelegate {
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             // The first Escape clears the search, the next one closes the island.
-            if search.stringValue.isEmpty { view.window?.cancelOperation(nil) } else { search.stringValue = ""; show(error: nil) }
+            if search.stringValue.isEmpty { view.window?.cancelOperation(nil) } else { search.stringValue = ""; showItems() }
             return true
         default:
             return false
@@ -246,10 +255,16 @@ extension FolderViewController: NSTextFieldDelegate {
 }
 
 extension FolderViewController: NSMenuDelegate {
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func menuNeedsUpdate(_ menu: NSMenu) { fill(menu, for: menuURLs) }
+
+    func fill(_ menu: NSMenu, for urls: [URL]) {
         menu.removeAllItems()
-        guard !menuURLs.isEmpty else { return }
-        func add(_ title: String, _ action: Selector) { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
+        guard !urls.isEmpty else { return }
+        func add(_ title: String, _ action: Selector) {
+            let item = NSMenuItem(title, action, target: self)
+            item.representedObject = urls
+            menu.addItem(item)
+        }
         add(text("Open", "열기"), #selector(openFromMenu))
         add(text("Show in Finder", "Finder에서 보기"), #selector(revealFromMenu))
         menu.addItem(.separator())

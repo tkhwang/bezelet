@@ -5,7 +5,10 @@ public struct FolderItem: Equatable, Sendable {
     public let name: String
     public let isDirectory: Bool
     public let size: Int64?
+    /// When the item was added to the folder.
     public let date: Date
+    /// When its contents last changed.
+    public let modified: Date?
 }
 
 public enum FolderListing {
@@ -27,7 +30,8 @@ public enum FolderListing {
                 name: values?.localizedName ?? url.lastPathComponent,
                 isDirectory: isDirectory,
                 size: values?.fileSize.map(Int64.init),
-                date: values?.addedToDirectoryDate ?? values?.contentModificationDate ?? .distantPast
+                date: values?.addedToDirectoryDate ?? values?.contentModificationDate ?? .distantPast,
+                modified: values?.contentModificationDate
             )
         }
         .sorted { ($0.date, $1.name) > ($1.date, $0.name) }

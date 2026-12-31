@@ -18,6 +18,7 @@ final class HandlePanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        hidesOnDeactivate = false
         let view = HandleView(geometry: geometry, label: label, onOpen: onOpen, onDrag: onDrag)
         view.menu = menu // on right-click
         contentView = view

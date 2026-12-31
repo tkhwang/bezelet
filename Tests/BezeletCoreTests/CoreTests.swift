@@ -102,13 +102,24 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
         #expect(items.first?.size == 5)
     }
 
+    @Test func editInPlaceChangesOnlyTheModifiedDate() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try write("a.txt", in: folder)
+        let before = try #require(FolderListing.load(folder).first)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: file.path)
+        let after = try #require(FolderListing.load(folder).first)
+        #expect(before.date == after.date)
+        #expect(before.modified != after.modified)
+    }
+
     @Test func missingFolderThrows() {
         #expect(throws: (any Error).self) { try FolderListing.load(URL(fileURLWithPath: "/no/such/folder")) }
     }
 
     @Test func filterMatchesEveryWordAndDecomposedHangul() {
         func item(_ name: String) -> FolderItem {
-            FolderItem(url: URL(fileURLWithPath: "/x"), name: name, isDirectory: false, size: nil, date: .now)
+            FolderItem(url: URL(fileURLWithPath: "/x"), name: name, isDirectory: false, size: nil, date: .now, modified: nil)
         }
         let items = [item("보고서 Final.pdf".decomposedStringWithCanonicalMapping), item("photo.png")]
         #expect(FolderListing.filter(items, query: "final 보고서").count == 1)
@@ -137,6 +148,26 @@ private func write(_ name: String, in folder: URL, _ text: String = "x") throws 
         #expect(!FileTransfer.canTransfer(folder, to: folder))
         #expect(!FileTransfer.canTransfer(folder, to: URL(fileURLWithPath: "/a/b/c/d")))
         #expect(FileTransfer.canTransfer(URL(fileURLWithPath: "/a/bc"), to: folder))
+    }
+
+    @Test func linkMovesToItsTargetButNotFromUnderTheFolder() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("target"), inner = target.appendingPathComponent("inner")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        #expect(FileTransfer.canTransfer(link, to: target))
+        #expect(FileTransfer.canTransfer(link, to: inner))
+        // Moving the link would break the very path of the folder.
+        #expect(!FileTransfer.canTransfer(link, to: link))
+        #expect(!FileTransfer.canTransfer(link, to: link.appendingPathComponent("inner")))
+        #expect(!FileTransfer.canTransfer(target, to: link.appendingPathComponent("inner")))
+        #expect(!FileTransfer.canTransfer(inner, to: link))
+
+        let moved = try FileTransfer.transfer(link, to: target, copy: false)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: moved.path) == target.path)
+        #expect(FileManager.default.fileExists(atPath: inner.path))
     }
 }
 

@@ -14,7 +14,7 @@ Position, folders and the rest are set from the gear in the island, a right-clic
 
 ## Build
 
-Needs macOS 14 or later and the Xcode Command Line Tools; Xcode itself is not needed.
+Needs macOS 14 or later and the Xcode Command Line Tools with Swift 6.0 or later; Xcode itself is not needed.
 
 ```sh
 swift test

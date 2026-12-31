@@ -61,7 +61,8 @@ final class FileCell: NSTableCellView {
     private func showThumbnail(_ item: FolderItem) {
         if let request { QLThumbnailGenerator.shared.cancel(request) }
         request = nil
-        let key = "\(item.url.path)|\(item.size ?? 0)|\(item.date.timeIntervalSince1970)" as NSString
+        // The date shown is when the file was added; only `modified` tells that its contents changed.
+        let key = "\(item.url.path)|\(item.size ?? 0)|\(item.modified?.timeIntervalSince1970 ?? 0)" as NSString
         if let cached = Self.thumbnails.object(forKey: key) { icon.image = cached; return }
         icon.image = NSWorkspace.shared.icon(forFile: item.url.path)
         guard !item.isDirectory else { return }

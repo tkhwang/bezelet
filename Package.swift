@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "BezeletCore"),
         .executableTarget(name: "Bezelet", dependencies: ["BezeletCore"]),
         .testTarget(name: "BezeletCoreTests", dependencies: ["BezeletCore"]),
+        .testTarget(name: "BezeletTests", dependencies: ["Bezelet", "BezeletCore"]),
     ],
     swiftLanguageModes: [.v5]
 )

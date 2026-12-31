@@ -188,10 +188,14 @@ final class IslandController {
     }
 
     private func open(_ index: Int, on screen: NSScreen, focus: Bool) {
-        // Already open: the pointer moved on to another tape.
-        if isOpen { show(index); return }
-        show(index)
         let geometry = geometries(on: screen)[index]
+        // Already open: the pointer moved on to another tape, perhaps on another display.
+        if let current = self.geometry {
+            show(index)
+            if current.area != geometry.area { move(to: geometry) }
+            return
+        }
+        show(index)
         self.geometry = geometry
         pointerHasEntered = false
         pointerLeftAt = nil
@@ -211,6 +215,19 @@ final class IslandController {
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self, !Self.isPreviewing else { return }
             self.close()
+        }
+    }
+
+    /// Takes the open island to another display, with its search and selection.
+    private func move(to geometry: IslandGeometry) {
+        self.geometry = geometry
+        pointerHasEntered = true // it is on the tape there
+        pointerLeftAt = nil
+        // Through the animator, to replace an opening slide that is still running.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().setFrame(geometry.islandFrame, display: true)
+            panel.animator().alphaValue = 1
         }
     }
 
