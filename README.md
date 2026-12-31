@@ -12,6 +12,18 @@ An index tape with the folder's name sticks to one side of the screen. Move the 
 
 Position, folders and the rest are set from the gear in the island, a right-click on the tape, or the menu bar icon.
 
+## Install
+
+With Homebrew:
+
+```sh
+brew install --cask tkhwang/tap/bezelet
+```
+
+Or download `Bezelet-<version>.zip` from the [latest release](https://github.com/tkhwang/bezelet/releases/latest), unzip it and move `Bezelet.app` to Applications.
+
+Needs macOS 14 or later, on Apple silicon or Intel. macOS asks once for access to the Downloads folder.
+
 ## Build and run
 
 Needs macOS 14 or later and the Xcode Command Line Tools with Swift 6.0 or later; Xcode itself is not needed.
@@ -25,8 +37,6 @@ open dist/Bezelet.app
 
 After a rebuild, quit the running Bezelet from the menu bar icon first; otherwise `open` keeps the old one.
 
-macOS asks once for access to the Downloads folder.
-
 For development:
 
 ```sh
@@ -39,6 +49,10 @@ swift test          # run the tests
 
 - `Sources/BezeletCore`: geometry, folder listing, file transfer and settings, without UI
 - `Sources/Bezelet`: the AppKit app. `IslandController` owns the tapes and the island. Each feature is a `Utility` with its own tape; `ExplorerUtility` is the first one.
+
+## Release
+
+Merging the pull request that release-please keeps open publishes a GitHub release. `.github/workflows/release.yml` then attaches the signed and notarized app to it and updates the cask in [tkhwang/homebrew-tap](https://github.com/tkhwang/homebrew-tap) from `packaging/homebrew/bezelet.rb`.
 
 ## License
 
