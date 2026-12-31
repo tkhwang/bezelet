@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build the app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: swift test
+
+      - name: Build universal app
+        run: |
+          UNIVERSAL=1 ./scripts/build-app.sh
+          archs=$(lipo -archs dist/Bezelet.app/Contents/MacOS/Bezelet)
+          [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]

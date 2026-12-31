@@ -147,9 +147,14 @@ private final class Loads: @unchecked Sendable {
     @Test(arguments: [true, false]) func onlyAnotherTabCanBeSelected(isSelected: Bool) async throws {
         var selections = 0
         let tab = TabButton(title: "Downloads", isSelected: isSelected) { selections += 1 }
-        _ = tab.sendAction(tab.action, to: tab.target)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(selections == (isSelected ? 0 : 1))
+        _ = NSApplication.shared // sends the action
+        #expect(tab.sendAction(tab.action, to: tab.target))
+        if isSelected {
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(selections == 0)
+        } else {
+            #expect(try await wait { selections == 1 })
+        }
     }
 
     @Test func tapeStaysWhenTheAppIsNotActive() {

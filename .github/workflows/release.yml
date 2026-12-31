@@ -1,0 +1,156 @@
+name: Release
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build again (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, notarize and publish
+    runs-on: macos-15
+    env:
+      TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+
+    steps:
+      - name: Validate tag
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "not a release tag: $TAG_NAME" >&2
+            exit 1
+          fi
+          VERSION="${TAG_NAME#v}"
+          {
+            echo "VERSION=$VERSION"
+            echo "ZIP=dist/Bezelet-$VERSION.zip"
+          } >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ env.TAG_NAME }}
+          persist-credentials: false
+
+      - name: Check the app version
+        run: |
+          set -euo pipefail
+          plist_version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if [ "$plist_version" != "$VERSION" ]; then
+            echo "Info.plist has $plist_version, the tag has $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Import signing certificate
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Gatekeeper blocks an unsigned download, so never publish without the certificate.
+          : "${APPLE_CERTIFICATE_P12:?secret is not set}"
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 1800 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$APPLE_CERTIFICATE_P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S "apple-tool:,apple:" -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build and sign
+        env:
+          UNIVERSAL: "1"
+          SIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          : "${SIGN_IDENTITY:?secret is not set}"
+          ./scripts/build-app.sh
+          codesign --verify --strict --verbose=2 dist/Bezelet.app
+
+      - name: Notarize, staple and package
+        env:
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_NOTARY_KEY:?secret is not set}"
+          printf '%s' "$APPLE_NOTARY_KEY" | base64 -d > "$RUNNER_TEMP/notary-key.p8"
+          ditto -c -k --keepParent dist/Bezelet.app "$ZIP"
+          xcrun notarytool submit "$ZIP" \
+            --key "$RUNNER_TEMP/notary-key.p8" \
+            --key-id "$APPLE_NOTARY_KEY_ID" \
+            --issuer "$APPLE_NOTARY_ISSUER_ID" \
+            --wait
+          rm "$RUNNER_TEMP/notary-key.p8"
+          # Apple's CDN sometimes drops the connection right after the notarization is accepted.
+          for attempt in 1 2 3 4 5; do
+            if xcrun stapler staple dist/Bezelet.app; then break; fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            sleep 30
+          done
+          spctl --assess --type execute --verbose=2 dist/Bezelet.app
+          # Package again so that the download contains the stapled ticket.
+          rm "$ZIP"
+          ditto -c -k --keepParent dist/Bezelet.app "$ZIP"
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG_NAME" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: tkhwang/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: homebrew-tap
+          persist-credentials: false
+
+      - name: Update cask
+        env:
+          TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Building an older tag again must not take the cask back to that version.
+          cask=homebrew-tap/Casks/bezelet.rb
+          if [ -f "$cask" ]; then
+            current=$(sed -nE 's/^  version "(.*)"$/\1/p' "$cask")
+            if [ "$(printf '%s\n' "$VERSION" "$current" | sort -V | tail -n 1)" != "$VERSION" ]; then
+              echo "the cask already has $current, which is newer than $VERSION"
+              exit 0
+            fi
+          fi
+          sha=$(shasum -a 256 "$ZIP" | awk '{print $1}')
+          mkdir -p homebrew-tap/Casks
+          sed -E -e "s/^  version \".*\"$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \".*\"$/  sha256 \"$sha\"/" \
+            packaging/homebrew/bezelet.rb > "$cask"
+          cd homebrew-tap
+          git add Casks/bezelet.rb
+          if git diff --cached --quiet; then
+            echo "the cask is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(bezelet): update cask for $TAG_NAME"
+          auth=$(printf 'x-access-token:%s' "$TAP_GITHUB_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push https://github.com/tkhwang/homebrew-tap.git HEAD:main
