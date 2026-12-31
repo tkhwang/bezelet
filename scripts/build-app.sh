@@ -13,8 +13,9 @@ if [ -n "${SIGN_IDENTITY:-}" ]; then sign+=(--timestamp); fi
 "${build[@]}"
 app=dist/Bezelet.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$("${build[@]}" --show-bin-path)/Bezelet" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 "${sign[@]}" "$app"
 echo "$app"
