@@ -1,20 +1,17 @@
 import AppKit
 import BezeletCore
-import QuickLookThumbnailing
 
 final class FileCell: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("FileCell")
-    private static let thumbnails = NSCache<NSString, NSImage>()
     private static let relativeDate: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         return formatter
     }()
 
-    private let icon = NSImageView()
+    private let icon = ThumbnailView()
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
-    private var request: QLThumbnailGenerator.Request?
 
     init() {
         super.init(frame: .zero)
@@ -46,37 +43,31 @@ final class FileCell: NSTableCellView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ item: FolderItem) {
+    /// Beside the name is what the folder is sorted by, or else when the file was added.
+    func show(_ item: FolderItem, order: FolderDisplay.Order) {
         name.stringValue = item.name
-        // The row keeps to the name and the time; the size is a hover away.
-        let size = item.isDirectory ? nil : item.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
-        toolTip = [item.name, size].compactMap { $0 }.joined(separator: "\n")
-        // A file from this very second would otherwise read "in 0 seconds".
-        detail.stringValue = item.date > Date().addingTimeInterval(-60)
-            ? text("now", "방금")
-            : Self.relativeDate.localizedString(for: item.date, relativeTo: Date())
-        showThumbnail(item)
+        toolTip = item.summary
+        detail.stringValue = switch order {
+        case .size: item.sizeText ?? "—"
+        case .dateModified: item.modified.map(Self.age) ?? "—"
+        case .name, .kind, .dateAdded: Self.age(item.date)
+        }
+        icon.show(item, side: 20)
     }
 
-    private func showThumbnail(_ item: FolderItem) {
-        if let request { QLThumbnailGenerator.shared.cancel(request) }
-        request = nil
-        // The date shown is when the file was added; only `modified` tells that its contents changed.
-        let key = "\(item.url.path)|\(item.size ?? 0)|\(item.modified?.timeIntervalSince1970 ?? 0)" as NSString
-        if let cached = Self.thumbnails.object(forKey: key) { icon.image = cached; return }
-        icon.image = NSWorkspace.shared.icon(forFile: item.url.path)
-        guard !item.isDirectory else { return }
-        let new = QLThumbnailGenerator.Request(
-            fileAt: item.url, size: CGSize(width: 20, height: 20), scale: 2, representationTypes: .thumbnail
-        )
-        request = new
-        QLThumbnailGenerator.shared.generateBestRepresentation(for: new) { [weak self] thumbnail, _ in
-            guard let image = thumbnail?.nsImage else { return } // no preview for this type: keep the icon
-            DispatchQueue.main.async {
-                Self.thumbnails.setObject(image, forKey: key)
-                // The cell may show another file by now.
-                if self?.request === new { self?.icon.image = image }
-            }
-        }
+    private static func age(_ date: Date) -> String {
+        // A file from this very second would otherwise read "in 0 seconds".
+        date > Date().addingTimeInterval(-60)
+            ? text("now", "방금")
+            : relativeDate.localizedString(for: date, relativeTo: Date())
     }
+}
+
+extension FolderItem {
+    var sizeText: String? {
+        isDirectory ? nil : size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+    }
+
+    /// For the tooltip: the full name, and the size.
+    var summary: String { [name, sizeText].compactMap { $0 }.joined(separator: "\n") }
 }
