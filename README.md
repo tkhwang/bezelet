@@ -21,7 +21,7 @@ Or download the zip from the [latest release](https://github.com/tkhwang/bezelet
 ## How to use it
 
 - **Take a file out**: drag it into the app you are using.
-- **Put a file in**: drag it to the tape and the folder opens. Drop it to move it, or hold <kbd>⌥ Option</kbd> while dropping to copy it. Files with the same name are never overwritten.
+- **Put a file in**: drag it to the tape and the folder opens. Drop it inside the open folder to move it, or hold <kbd>⌥ Option</kbd> while dropping to copy it. Files with the same name are never overwritten.
 - **Look through files**: press <kbd>Space</kbd> to preview, double-click to open.
 - **Open from the keyboard**: press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>B</kbd> and start searching right away.
 
