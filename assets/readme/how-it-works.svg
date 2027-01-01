@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <title id="title">How Bezelet works</title>
+  <desc id="desc">Three scenes: only a tape is visible, hovering over it opens the folder, and a file is dragged into another app</desc>
+  <rect width="1200" height="400" rx="24" fill="#F5EAD7"/>
+  <g id="step-1">
+    <rect x="48" y="40" width="352" height="218" rx="16" fill="#13244A"/>
+    <path d="M400 102H384a8 8 0 0 0-8 8V188a8 8 0 0 0 8 8H400Z" fill="#FADE8C"/><text transform="translate(388.0 149.0) rotate(90)" y="5.6" text-anchor="middle" font-size="16" font-weight="600" fill="#4F4730">Downloads</text>
+    <path transform="translate(168 140) scale(1.1)" d="M0 0V31L7.5 24L12.5 36L18 33.5L13 22H23Z" fill="#111" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+    <text x="52" y="308" font-size="32" font-weight="700" fill="#13244A">Just a tape</text>
+    <text x="52" y="350" font-size="29" font-weight="500" fill="#5F5a50">until you need it</text>
+  </g>
+  <g id="step-2">
+    <rect x="424" y="40" width="352" height="218" rx="16" fill="#13244A"/>
+    <path d="M776 102H760a8 8 0 0 0-8 8V188a8 8 0 0 0 8 8H776Z" fill="#FADE8C"/><text transform="translate(764.0 149.0) rotate(90)" y="5.6" text-anchor="middle" font-size="16" font-weight="600" fill="#4F4730">Downloads</text>
+    <rect x="610" y="60" width="136" height="178" rx="11" fill="#FBF8F2"/>
+    <g transform="translate(624 78) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#7DB48A"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="658" y="88" width="70" height="8" rx="4" fill="#D8D2C5"/>
+    <g transform="translate(624 116) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#D9705F"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="658" y="126" width="54" height="8" rx="4" fill="#D8D2C5"/>
+    <g transform="translate(624 154) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#5D8FD6"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="658" y="164" width="64" height="8" rx="4" fill="#D8D2C5"/>
+    <g transform="translate(624 192) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#A183C9"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="658" y="202" width="46" height="8" rx="4" fill="#D8D2C5"/>
+    <path transform="translate(754 196) scale(0.88)" d="M0 0V31L7.5 24L12.5 36L18 33.5L13 22H23Z" fill="#111" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+    <text x="428" y="308" font-size="32" font-weight="700" fill="#13244A">Hover over it</text>
+    <text x="428" y="350" font-size="29" font-weight="500" fill="#5F5a50">and the folder slides out</text>
+  </g>
+  <g id="step-3">
+    <rect x="800" y="40" width="352" height="218" rx="16" fill="#13244A"/>
+    <path d="M1152 102H1136a8 8 0 0 0-8 8V188a8 8 0 0 0 8 8H1152Z" fill="#FADE8C"/><text transform="translate(1140.0 149.0) rotate(90)" y="5.6" text-anchor="middle" font-size="16" font-weight="600" fill="#4F4730">Downloads</text>
+    <rect x="986" y="60" width="136" height="178" rx="11" fill="#FBF8F2"/>
+    <g transform="translate(1000 78) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#7DB48A"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="1034" y="88" width="70" height="8" rx="4" fill="#D8D2C5"/>
+    <rect x="1000" y="116" width="22" height="28" rx="2" fill="none" stroke="#BDB7AB" stroke-width="2" stroke-dasharray="4 3"/>
+    <rect x="1034" y="126" width="54" height="8" rx="4" fill="#D8D2C5"/>
+    <g transform="translate(1000 154) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#5D8FD6"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="1034" y="164" width="64" height="8" rx="4" fill="#D8D2C5"/>
+    <g transform="translate(1000 192) scale(1.0)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#A183C9"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g>
+    <rect x="1034" y="202" width="46" height="8" rx="4" fill="#D8D2C5"/>
+    <rect x="820" y="82" width="138" height="134" rx="11" fill="#2A3D6B"/><circle cx="836" cy="97" r="4.5" fill="#6E80AC"/><circle cx="851" cy="97" r="4.5" fill="#6E80AC"/>
+    <path d="M994 132H922" stroke="#FADE8C" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 10"/>
+    <g transform="translate(868 122) scale(1.6)"><path d="M2 0H15L22 7V26a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="#D9705F"/><path d="M15 0V7H22Z" fill="#fff" opacity=".55"/></g><path transform="translate(890 152) scale(1.1)" d="M0 0V31L7.5 24L12.5 36L18 33.5L13 22H23Z" fill="#111" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+    <text x="804" y="308" font-size="32" font-weight="700" fill="#13244A">Drag a file out</text>
+    <text x="804" y="350" font-size="29" font-weight="500" fill="#5F5a50">straight into your app</text>
+  </g>
+</svg>
